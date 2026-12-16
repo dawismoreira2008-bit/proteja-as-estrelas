@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proteja as Estrelas</title>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/addons/p5.sound.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #080d32; color: white; font-family: system-ui, sans-serif; }
+    main { width: min(100%, 640px); padding: 16px; text-align: center; }
+    canvas { display: block; max-width: 100%; height: auto !important; margin: 0 auto; border: 2px solid #32427b; border-radius: 12px; }
+    p { color: #c8d2ff; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Proteja as Estrelas</h1>
+    <div id="jogo"></div>
+    <p>Clique nas estrelas para protegê-las. Ative o áudio pelo botão Música.</p>
+  </main>
+  <script>var tela = 0;
+var estrelasX = [], estrelasY = [];
+var quantidadeEstrelas = 3;
+var pontos = 0, pontosFase = 0, vidas = 3, vel = 1.5, fase = 1;
+var metasFases = [6, 10, 14, 18];
+
+var foto, imagemCarregada = false;
+var musica, musicaLigada = true;
+var notas = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
+var indiceNota = 0, tempoNota = 0;
+
+async function setup() {
+  createCanvas(600, 400);
+  musica = new p5.Oscillator("triangle");
+  musica.amp(0);
+  musica.start();
+
+  try {
+    foto = await loadImage("c114b9cc-4512-41ff-bc59-d2f14776f626.jpeg.jpeg");
+    imagemCarregada = true;
+  } catch (erro) {
+    console.log("Não foi possível carregar a foto:", erro);
+  }
+
+  prepararEstrelas();
+}
+
+function draw() {
+  background(10, 15, 50);
+  tocarMusica();
+
+  if (tela === 0) menu();
+  if (tela === 1) jogo();
+  if (tela === 2) texto("INSTRUÇÕES", "Clique nas estrelas!\nVocê tem 3 vidas.", "VOLTAR");
+  if (tela === 3) creditos();
+  if (tela === 4) gameOver();
+  if (tela === 5) faseConcluida();
+  if (tela === 6) vitoriaFinal();
+}
+
+function menu() {
+  titulo("PROTEJA AS ESTRELAS", 40, 80);
+  botao("JOGAR", 150);
+  botao("INSTRUÇÕES", 220);
+  botao("CRÉDITOS", 290);
+  textSize(16);
+  text(musicaLigada ? "Música: ligada" : "Música: desligada", 300, 370);
+}
+
+function jogo() {
+  textAlign(LEFT);
+  textSize(18);
+  fill(255);
+  text("Pontos totais: " + pontos, 20, 30);
+  text("Pontos da fase: " + pontosFase, 20, 55);
+  text("Vidas: " + vidas, 20, 80);
+  text("Fase: " + fase + " / " + metasFases.length, 20, 105);
+  text("Meta: " + pontosFase + " / " + metasFases[fase - 1], 20, 130);
+
+  desenharFase(520, 145, fase);
+  botaoPequeno("MENU", 460, 15, 120, 40, color(200, 60, 60));
+  botaoPequeno(
+    musicaLigada ? "MÚSICA: ON" : "MÚSICA: OFF",
+    460, 65, 120, 35, color(70, 90, 180)
+  );
+
+  for (var i = 0; i < quantidadeEstrelas; i++) {
+    estrelasY[i] += vel;
+    fill(255, 220, 50);
+    circle(estrelasX[i], estrelasY[i], 30);
+
+    if (estrelasY[i] > height) {
+      vidas--;
+      novaEstrela(i);
+      if (vidas <= 0) tela = 4;
+    }
+  }
+}
+
+function texto(tituloTexto, mensagem, nomeBotao) {
+  titulo(tituloTexto, 40, 100);
+  textSize(20);
+  text(mensagem, 300, 180);
+  botao(nomeBotao, 270);
+}
+
+function creditos() {
+  titulo("CRÉDITOS", 32, 40);
+
+  if (imagemCarregada) {
+    imageMode(CENTER);
+    image(foto, 300, 125, 180, 110);
+  } else {
+    fill(80);
+    rect(210, 70, 180, 110, 10);
+    fill(255);
+    textSize(15);
+    text("Foto não disponível", 300, 130);
+  }
+
+  fill(255);
+  textSize(20);
+  text("Feito por Dawis", 300, 210);
+  textSize(18);
+  text("Docentes: Aquiles e Sidemar", 300, 242);
+  botao("VOLTAR", 285);
+}
+
+function faseConcluida() {
+  titulo("FASE " + fase + " CONCLUÍDA!", 36, 75);
+  desenharFase(300, 155, fase);
+  fill(255);
+  textSize(20);
+  text("Você protegeu as estrelas!", 300, 225);
+  text("Pontos nesta fase: " + pontosFase, 300, 255);
+  botao(fase < metasFases.length ? "PRÓXIMA FASE" : "VER RESULTADO", 285);
+  botao("MENU", 345);
+}
+
+function vitoriaFinal() {
+  titulo("VOCÊ VENCEU!", 40, 100);
+  desenharFase(300, 165, fase);
+  fill(255);
+  textSize(22);
+  text("Protegeu todas as estrelas!", 300, 235);
+  text("Pontuação total: " + pontos, 300, 265);
+  botao("JOGAR NOVAMENTE", 290);
+  botao("MENU", 350);
+}
+
+function gameOver() {
+  titulo("GAME OVER", 45, 100);
+  fill(255);
+  textSize(20);
+  text("Pontuação total: " + pontos, 300, 150);
+  text("Você chegou à fase " + fase, 300, 180);
+  botao("JOGAR NOVAMENTE", 220);
+  botao("MENU", 290);
+}
+
+function titulo(txt, tamanho, y) {
+  textAlign(CENTER);
+  fill(255);
+  textSize(tamanho);
+  text(txt, 300, y);
+}
+
+function botao(nome, y) {
+  botaoPequeno(nome, 200, y, 200, 50, color(50, 180, 100));
+}
+
+function botaoPequeno(nome, x, y, largura, altura, corBotao) {
+  fill(corBotao);
+  rect(x, y, largura, altura, 10);
+  fill(255);
+  textAlign(CENTER);
+  textSize(14);
+  text(nome, x + largura / 2, y + altura / 2 + 5);
+}
+
+function desenharFase(x, y, numero) {
+  var cores = [[100, 180, 255], [100, 220, 150],
+               [255, 180, 70], [220, 100, 200]];
+  var cor = cores[numero - 1];
+
+  fill(cor[0], cor[1], cor[2]);
+  circle(x, y, 70);
+  fill(255);
+  textAlign(CENTER);
+  textSize(24);
+  text("★", x, y + 8);
+  textSize(14);
+  text("FASE " + numero, x, y + 52);
+
+  fill(255, 230, 100);
+  for (var i = 0; i < numero; i++) {
+    text("★", x - 30 + i * 20, y - 38);
+  }
+}
+
+function mousePressed() {
+  if (tela === 0) {
+    if (clicou(150)) iniciar();
+    else if (clicou(220)) tela = 2;
+    else if (clicou(290)) tela = 3;
+    else if (mouseY > 345 && mouseY < 390) alternarMusica();
+  } else if (tela === 1) {
+    if (mouseX > 460 && mouseX < 580 && mouseY < 55) {
+      tela = 0;
+      musica.amp(0, 0.2);
+      return;
+    }
+
+    if (mouseX > 460 && mouseX < 580 && mouseY > 65 && mouseY < 100) {
+      alternarMusica();
+      return;
+    }
+
+    for (var i = 0; i < quantidadeEstrelas; i++) {
+      if (dist(mouseX, mouseY, estrelasX[i], estrelasY[i]) < 25) {
+        pontos++;
+        pontosFase++;
+        novaEstrela(i);
+
+        if (pontosFase >= metasFases[fase - 1]) tela = 5;
+        else vel += 0.03;
+        return;
+      }
+    }
+  } else if ((tela === 2 && clicou(270)) || (tela === 3 && clicou(285))) {
+    tela = 0;
+  } else if (tela === 4) {
+    if (clicou(220)) iniciar();
+    else if (clicou(290)) tela = 0;
+  } else if (tela === 5) {
+    if (clicou(285)) {
+      if (fase < metasFases.length) {
+        fase++;
+        pontosFase = 0;
+        vel = 1.5 + (fase - 1) * 0.3;
+        prepararEstrelas();
+        tela = 1;
+      } else {
+        tela = 6;
+      }
+    } else if (clicou(345)) {
+      tela = 0;
+    }
+  } else if (tela === 6) {
+    if (clicou(290)) iniciar();
+    else if (clicou(350)) tela = 0;
+  }
+}
+
+function clicou(y) {
+  return mouseX > 200 && mouseX < 400 &&
+         mouseY > y && mouseY < y + 50;
+}
+
+function alternarMusica() {
+  musicaLigada = !musicaLigada;
+  if (musicaLigada) {
+    userStartAudio();
+    musica.amp(0.04, 0.2);
+  } else {
+    musica.amp(0, 0.2);
+  }
+}
+
+function iniciar() {
+  userStartAudio();
+  musica.amp(musicaLigada ? 0.04 : 0, 0.2);
+  pontos = 0;
+  pontosFase = 0;
+  vidas = 3;
+  fase = 1;
+  vel = 1.5;
+  prepararEstrelas();
+  tela = 1;
+}
+
+function prepararEstrelas() {
+  estrelasX = [];
+  estrelasY = [];
+
+  for (var i = 0; i < quantidadeEstrelas; i++) {
+    estrelasX.push(random(30, 570));
+    estrelasY.push(random(-400, -20));
+  }
+}
+
+function novaEstrela(i) {
+  estrelasX[i] = random(30, 570);
+  estrelasY[i] = random(-200, -20);
+}
+
+function tocarMusica() {
+  if (!musicaLigada || getAudioContext().state !== "running") return;
+
+  if (millis() - tempoNota > 350) {
+    musica.freq(notas[indiceNota]);
+    indiceNota = (indiceNota + 1) % notas.length;
+    tempoNota = millis();
+  }
+}  </script>
+</body>
+</html>
